@@ -6,6 +6,12 @@ from semantica import ErrorSemantico, verificar_variable_bucle
 GRAMATICA = Path(__file__).with_name("grammar.lark").read_text()
 parser = Lark(GRAMATICA, parser="lalr")
 
+NOMBRES = {
+    "SEMICOLON": ";", "RPAR": ")", "LPAR": "(", "RSQB": "]", "LSQB": "[",
+    "RBRACE": "}", "LBRACE": "{", "MULT": "* o /", "SUMA": "+ o -",
+    "ASIGNA": "= o +=", "NAME": "identificador", "NUMBER": "número",
+}
+
 
 def main():
     if len(sys.argv) != 2:
@@ -15,8 +21,11 @@ def main():
     try:
         arbol = parser.parse(codigo)
     except UnexpectedInput as e:
-        print("Error de sintaxis:")
+        print(f"Error de sintaxis en la línea {e.line}, columna {e.column}:")
         print(e.get_context(codigo))
+        esperados = getattr(e, "expected", None) or getattr(e, "allowed", None)
+        if esperados:
+            print("Se esperaba: " + ", ".join(sorted(NOMBRES.get(t, t) for t in esperados)))
         sys.exit(1)
     try:
         verificar_variable_bucle(arbol)
