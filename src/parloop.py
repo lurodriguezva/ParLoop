@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 from lark import Lark, UnexpectedInput
+from semantica import ErrorSemantico, verificar_variable_bucle
 
 GRAMATICA = Path(__file__).with_name("grammar.lark").read_text()
 parser = Lark(GRAMATICA, parser="lalr")
@@ -17,8 +18,12 @@ def main():
         print("Error de sintaxis:")
         print(e.get_context(codigo))
         sys.exit(1)
+    try:
+        verificar_variable_bucle(arbol)
+    except ErrorSemantico as e:
+        print(f"Error semántico: {e}")
+        sys.exit(1)
     print(arbol.pretty())
 
 
 main()
-
