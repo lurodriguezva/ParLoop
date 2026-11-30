@@ -49,7 +49,6 @@ class ExtractorAST:
     def _procesar_sentencia(self, nodo_sentencia):
         if not isinstance(nodo_sentencia, Tree) or nodo_sentencia.data != 'sent':
             return
-        
         # Sentencia -> [acceso_LHS, '=', expresion_RHS]
         lhs = nodo_sentencia.children[0]
         rhs = nodo_sentencia.children[2]
@@ -59,3 +58,49 @@ class ExtractorAST:
         # Extraer lecturas (RHS)
         self._extraer_lectura(rhs)
     
+    def evaluar_subindice_afin(self, nodo, var_bucle):
+        """ 
+        Recibe un nodo de subíndice del AST y la variable del bucle, y retorna (a,b, es_afin)
+        Representa la expresión a * var_bucle + b, donde a y b son enteros y es_afin indica si la expresión es afín.
+        """
+        
+        if isinstance(nodo, Tree):
+
+            # Variable directa; i -> 1*i+0
+            if nodo.data == 'var':
+                nombre_var = str(nodo.children[0])
+                if nombre_var == var_bucle:
+                    return (1, 0, True)  # a=1, b=0, es_afin=True
+                else:
+                    return (0, 0, False) # No es afín respecto a la variable del bucle
+            
+            # Operación binarias, suma o resta
+            elif nodo.data == 'binop':
+                left = nodo.children[0]
+                op = str(nodo.children[1])
+                right = nodo.children[2]
+
+                a_left, b_left, es_afin_left = self.evaluar_subidice_afin(left, var_bucle)
+                a_right, b_right, es_afin_right = self.evaluar_subidice_afin(right, var_bucle)
+
+                if not afin_left and isinstance(left, Tree) and left.data == 'num':
+                    b_left = int(str(left.children[0]))
+                    afin_left = True
+                if not afin_right and isinstance(right, Tree) and right.data == 'num':
+                    b_right = int(str(right.children[0]))
+                    afin_right = True
+                if not (afin_left or afin_right):
+                    return (0, 0, False)  # No es afín
+
+                if op == '+':
+                    return (a_left + a_right, b_left + b_right, True)
+                elif op == '-':
+                    return (a_left - a_right, b_left - b_right, True)
+            
+            # Número entero constante; c -> 0*i + c
+            elif nodo.data == 'num':
+                valor = int(str(nodo.children[0]))
+                return (0, valor, True)  # a=0, b=valor, es_afin=True
+            
+        return (0, 0, False)  # No es afín
+        

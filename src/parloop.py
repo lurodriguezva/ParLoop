@@ -35,16 +35,21 @@ def main():
         sys.exit(1)
     print(arbol.pretty())
 
+
     # PRUEBA DEL PASO 1: Extractor de accesos
-    
     extractor = ExtractorAST()
     extractor.extraer(arbol)
 
-    print("\n--- RESULTADOS DEL PASO 1 ---")
-    print(f"Variable del bucle: {extractor.var_bucle}")
-    print(f"Escrituras (LHS): {extractor.escrituras}")
-    print(f"Lecturas (RHS):   {extractor.lecturas}")
-    # ---------------------------------------------------------
+    print("\n--- RESULTADOS PASO 1 Y 2 ---")
+    for arr, sub in extractor.escrituras:
+        a, b, afin = extractor.evaluar_subindice_afin(sub, extractor.var_bucle)
+        print(f"Escritura en {arr}: Coeficientes a={a}, b={b} (Afín: {afin})")
+
+    for arr, sub in extractor.lecturas:
+        a, b, afin = extractor.evaluar_subindice_afin(sub, extractor.var_bucle)
+        print(f"Lectura en {arr}: Coeficientes a={a}, b={b} (Afín: {afin})")
+
+
 
 
 main()
