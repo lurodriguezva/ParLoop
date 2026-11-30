@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 from lark import Lark, UnexpectedInput
 from semantica import ErrorSemantico, verificar_variable_bucle
+from analizador import ExtractorAST
 
 GRAMATICA = Path(__file__).with_name("grammar.lark").read_text()
 parser = Lark(GRAMATICA, parser="lalr")
@@ -33,6 +34,17 @@ def main():
         print(f"Error semántico: {e}")
         sys.exit(1)
     print(arbol.pretty())
+
+    # PRUEBA DEL PASO 1: Extractor de accesos
+    
+    extractor = ExtractorAST()
+    extractor.extraer(arbol)
+
+    print("\n--- RESULTADOS DEL PASO 1 ---")
+    print(f"Variable del bucle: {extractor.var_bucle}")
+    print(f"Escrituras (LHS): {extractor.escrituras}")
+    print(f"Lecturas (RHS):   {extractor.lecturas}")
+    # ---------------------------------------------------------
 
 
 main()
