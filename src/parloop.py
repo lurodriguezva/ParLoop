@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 from lark import Lark, UnexpectedInput
 from semantica import ErrorSemantico, verificar_variable_bucle
-from analizador import ExtractorAST
+from analizador import ExtractorAST, AnalizadorDependencias
 
 GRAMATICA = Path(__file__).with_name("grammar.lark").read_text()
 parser = Lark(GRAMATICA, parser="lalr")
@@ -36,9 +36,11 @@ def main():
     print(arbol.pretty())
 
 
-    # PRUEBA DEL PASO 1: Extractor de accesos
     extractor = ExtractorAST()
     extractor.extraer(arbol)
+
+    analizador = AnalizadorDependencias(extractor)
+    hay_dep, mensaje = analizador.evaluar_bucle()
 
     print("\n--- RESULTADOS PASO 1 Y 2 ---")
     for arr, sub in extractor.escrituras:
@@ -48,7 +50,11 @@ def main():
     for arr, sub in extractor.lecturas:
         a, b, afin = extractor.evaluar_subindice_afin(sub, extractor.var_bucle)
         print(f"Lectura en {arr}: Coeficientes a={a}, b={b} (Afín: {afin})")
-
+    
+    
+    print("\n--- RESULTADOS PASO 3 (TEST DEL MCD) ---")
+    print(f"¿Hay dependencia?: {hay_dep}")
+    print(f"Detalle: {mensaje}")
 
 
 

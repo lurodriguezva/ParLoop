@@ -16,9 +16,9 @@ class ExtractorAST:
         #2 Extraer variable de control
         self.var_bucle = str(nodo_bucle.children[0])
 
-        #3. Procesar el cuerpo del bucle (está en el último hijo del nodo 'bucle')
-        cuerpo = nodo_bucle.children[-1]
-        self._procesar_sentencia(cuerpo)
+        #3. Procesar todas las sentencias del cuerpo del bucle (hijos a partir del índice 5)
+        for sentencia in nodo_bucle.children[5:]:
+            self._procesar_sentencia(sentencia)
 
     def _buscar_nodo_bucle(self, nodo, nombre_data):
         """Busca recursivamente un nodo 'bucle' por su nombre de regla en el AST."""
@@ -75,28 +75,27 @@ class ExtractorAST:
                 else:
                     return (0, 0, False) # No es afín respecto a la variable del bucle
             
-            # Operación binarias, suma o resta
+            # Operación binaria (+, -, o * por constante)
             elif nodo.data == 'binop':
                 left = nodo.children[0]
                 op = str(nodo.children[1])
                 right = nodo.children[2]
 
-                a_left, b_left, es_afin_left = self.evaluar_subindice_afin(left, var_bucle)
-                a_right, b_right, es_afin_right = self.evaluar_subindice_afin(right, var_bucle)
+                a_left, b_left, afin_left = self.evaluar_subindice_afin(left, var_bucle)
+                a_right, b_right, afin_right = self.evaluar_subindice_afin(right, var_bucle)
 
-                if not afin_left and isinstance(left, Tree) and left.data == 'num':
-                    b_left = int(str(left.children[0]))
-                    afin_left = True
-                if not afin_right and isinstance(right, Tree) and right.data == 'num':
-                    b_right = int(str(right.children[0]))
-                    afin_right = True
-                if not (afin_left or afin_right):
+                if not (afin_left and afin_right):
                     return (0, 0, False)  # No es afín
 
                 if op == '+':
                     return (a_left + a_right, b_left + b_right, True)
                 elif op == '-':
                     return (a_left - a_right, b_left - b_right, True)
+                elif op == '*':
+                    if a_left == 0:
+                        return (b_left * a_right, b_left * b_right, True)
+                    if a_right == 0:
+                        return (a_left * b_right, b_left * b_right, True)
             
             # Número entero constante; c -> 0*i + c
             elif nodo.data == 'num':
@@ -150,7 +149,8 @@ class AnalizadorDependencias:
                 a2, b2, afin2 = self.extractor.evaluar_subindice_afin(sub_lec, var_bucle)
                 if not afin2:
                     return (True, f"Dependencia no afín detectada en lectura: {arr_lec}[{sub_lec}]")
-                
+                if arr_esc != arr_lec:
+                    continue
                 if self.extractor.hay_dependencia_mcd(a1, b1, a2, b2):
                     return (True, f"Dependencia detectada entre {arr_esc}[{sub_esc}] y {arr_lec}[{sub_lec}]")
         return (False, "No se detectaron dependencias entre escrituras y lecturas.")
