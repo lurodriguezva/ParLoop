@@ -1,4 +1,5 @@
 from lark import Tree, Token
+import math
 
 class ExtractorAST:
     def __init__(self):
@@ -80,8 +81,8 @@ class ExtractorAST:
                 op = str(nodo.children[1])
                 right = nodo.children[2]
 
-                a_left, b_left, es_afin_left = self.evaluar_subidice_afin(left, var_bucle)
-                a_right, b_right, es_afin_right = self.evaluar_subidice_afin(right, var_bucle)
+                a_left, b_left, es_afin_left = self.evaluar_subindice_afin(left, var_bucle)
+                a_right, b_right, es_afin_right = self.evaluar_subindice_afin(right, var_bucle)
 
                 if not afin_left and isinstance(left, Tree) and left.data == 'num':
                     b_left = int(str(left.children[0]))
@@ -104,3 +105,52 @@ class ExtractorAST:
             
         return (0, 0, False)  # No es afín
         
+    def hay_dependencia_mcd(self, a1, b1, a2, b2):
+        """
+        Aplica el criterio del MCD para determinar si hay dependencia entre dos accesos afines.
+        Acceso 1: a1 * i + b1
+        Acceso 2: a2 * i + b2
+        Retorna True si hay dependencia, False en caso contrario.
+        """
+        #Si ambos coeficientes son 0, es un acceso constante.
+        if a1 == 0 and a2 == 0:
+            return b1 == b2  # Dependencia si ambos acceden al mismo índice constante        
+        
+        g = math.gcd(abs(a1), abs(a2))
+        if g==0:
+            return (b2 - b1) == 0 
+        diferencia_constante = b2 - b1
+
+        # Si el MCD divide la diferencia de constantes, hay dependencia
+        if diferencia_constante % g == 0:
+            if a1 == 0 or a2 == 0:
+                return True  # Uno de los accesos es constante, hay dependencia
+            return True  # Hay dependencia
+        else:
+            return False  # No hay dependencia
+
+class AnalizadorDependencias:
+    def __init__(self, extractor):
+        self.extractor = extractor
+
+    def evaluar_bucle(self):
+        """
+        Analiza las escrituras y lecturas extraídas del bucle para determinar dependencias.
+        Retorna (hay_dependencia: bool, detalles: str)
+        """
+        
+        var_bucle = self.extractor.var_bucle
+
+        #Comparar cada escritura con cada lectura para determinar dependencias
+        for arr_esc, sub_esc in self.extractor.escrituras:
+            a1, b1, afin1 = self.extractor.evaluar_subindice_afin(sub_esc, var_bucle)
+            if not afin1:
+                return (True, f"Dependencia no afín detectada en escritura: {arr_esc}[{sub_esc}]")
+            for arr_lec, sub_lec in self.extractor.lecturas:
+                a2, b2, afin2 = self.extractor.evaluar_subindice_afin(sub_lec, var_bucle)
+                if not afin2:
+                    return (True, f"Dependencia no afín detectada en lectura: {arr_lec}[{sub_lec}]")
+                
+                if self.extractor.hay_dependencia_mcd(a1, b1, a2, b2):
+                    return (True, f"Dependencia detectada entre {arr_esc}[{sub_esc}] y {arr_lec}[{sub_lec}]")
+        return (False, "No se detectaron dependencias entre escrituras y lecturas.")
