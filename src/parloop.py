@@ -3,6 +3,7 @@ from pathlib import Path
 from lark import Lark, UnexpectedInput
 from semantica import ErrorSemantico, verificar_variable_bucle
 from analizador import ExtractorAST, AnalizadorDependencias
+from generador import GeneradorOpenMP
 
 GRAMATICA = Path(__file__).with_name("grammar.lark").read_text()
 parser = Lark(GRAMATICA, parser="lalr")
@@ -42,6 +43,10 @@ def main():
     analizador = AnalizadorDependencias(extractor)
     hay_dep, mensaje = analizador.evaluar_bucle()
 
+    generador = GeneradorOpenMP(codigo, analizador)
+    codigo_final = generador.generar_codigo()
+
+
     print("\n--- RESULTADOS PASO 1 Y 2 ---")
     for arr, sub in extractor.escrituras:
         a, b, afin = extractor.evaluar_subindice_afin(sub, extractor.var_bucle)
@@ -56,6 +61,8 @@ def main():
     print(f"¿Hay dependencia?: {hay_dep}")
     print(f"Detalle: {mensaje}")
 
-
+    print("\n================ CÓDIGO GENERADO ================")
+    print(codigo_final)
+    print("=================================================")
 
 main()

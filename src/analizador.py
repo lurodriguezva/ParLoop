@@ -3,11 +3,13 @@ import math
 
 class ExtractorAST:
     def __init__(self):
+        self.ast = None
         self.var_bucle = None
         self.escrituras = [] #Arreglos leídos en LHS; tuplas (nombre_arreglo, nodo subindice)
         self.lecturas = []   #Arreglos leídos en RHS; tuplas (nombre_arreglo, nodo subindice)
     
     def extraer(self, ast):
+        self.ast = ast
         #1. Buscar el nodo 'bucle' en el AST
         nodo_bucle = self._buscar_nodo_bucle(ast, 'bucle')
         if not nodo_bucle:
@@ -128,29 +130,106 @@ class ExtractorAST:
         else:
             return False  # No hay dependencia
 
+def _contiene_var(nodo, nombre_var):
+    """Retorna True si el subárbol contiene una referencia a la variable dada."""
+    if isinstance(nodo, Tree):
+        if nodo.data == 'var' and str(nodo.children[0]) == nombre_var:
+            return True
+        return any(_contiene_var(child, nombre_var) for child in nodo.children)
+    return False
+
+
 class AnalizadorDependencias:
-    def __init__(self, extractor):
+    def __init__(self, extractor, ast=None):
         self.extractor = extractor
+        self.ast = ast if ast is not None else extractor.ast
+        self.reduccion = None
 
     def evaluar_bucle(self):
         """
-        Analiza las escrituras y lecturas extraídas del bucle para determinar dependencias.
+        Analiza reducciones y dependencias entre escrituras y lecturas del bucle.
         Retorna (hay_dependencia: bool, detalles: str)
         """
-        
-        var_bucle = self.extractor.var_bucle
+        self.reduccion = None
 
-        #Comparar cada escritura con cada lectura para determinar dependencias
+        # 1. Primero verificar si hay una reducción en el cuerpo del bucle
+        nodo_bucle = self.extractor._buscar_nodo_bucle(self.ast, 'bucle')
+        if nodo_bucle:
+            for sentencia in nodo_bucle.children[5:]:
+                es_red, var_red, op_red = self.detectar_reduccion(sentencia)
+                if es_red:
+                    self.reduccion = (var_red, op_red)
+                    break
+
+        # 2. Evaluar subíndices afines y dependencias entre arreglos mediante MCD
+        var_bucle = self.extractor.var_bucle
+        escrituras_afines = []
         for arr_esc, sub_esc in self.extractor.escrituras:
             a1, b1, afin1 = self.extractor.evaluar_subindice_afin(sub_esc, var_bucle)
             if not afin1:
-                return (True, f"Dependencia no afín detectada en escritura: {arr_esc}[{sub_esc}]")
-            for arr_lec, sub_lec in self.extractor.lecturas:
-                a2, b2, afin2 = self.extractor.evaluar_subindice_afin(sub_lec, var_bucle)
-                if not afin2:
-                    return (True, f"Dependencia no afín detectada en lectura: {arr_lec}[{sub_lec}]")
-                if arr_esc != arr_lec:
-                    continue
-                if self.extractor.hay_dependencia_mcd(a1, b1, a2, b2):
-                    return (True, f"Dependencia detectada entre {arr_esc}[{sub_esc}] y {arr_lec}[{sub_lec}]")
-        return (False, "No se detectaron dependencias entre escrituras y lecturas.")
+                return (True, f"Subíndice no afín en escritura de {arr_esc}")
+            escrituras_afines.append((arr_esc, a1, b1))
+
+        lecturas_afines = []
+        for arr_lec, sub_lec in self.extractor.lecturas:
+            a2, b2, afin2 = self.extractor.evaluar_subindice_afin(sub_lec, var_bucle)
+            if not afin2:
+                return (True, f"Subíndice no afín en lectura de {arr_lec}")
+            lecturas_afines.append((arr_lec, a2, b2))
+
+        for arr_esc, a1, b1 in escrituras_afines:
+            for arr_lec, a2, b2 in lecturas_afines:
+                if arr_esc == arr_lec and self.extractor.hay_dependencia_mcd(a1, b1, a2, b2):
+                    return (
+                        True,
+                        f"Dependencia detectada en arreglo '{arr_esc}': "
+                        f"{a1}{var_bucle}{b1:+d} vs {a2}{var_bucle}{b2:+d}",
+                    )
+
+        if self.reduccion:
+            var_red, op_red = self.reduccion
+            return (False, f"Bucle paralelizable mediante reducción en '{var_red}' con operador '{op_red}'")
+
+        return (False, "No se detectaron dependencias de datos entre iteraciones.")
+
+    def detectar_reduccion(self, nodo_sent):
+        """
+        Verifica si una sentencia es una acumulación/reducción:
+        var_escalar += expresion o var_escalar = var_escalar + expresion (o -, *).
+        Retorna (es_reduccion: bool, var_nombre: str, operador: str)
+        """
+        if not isinstance(nodo_sent, Tree) or nodo_sent.data != 'sent':
+            return (False, None, None)
+
+        lhs = nodo_sent.children[0]
+        op_asigna = str(nodo_sent.children[1])
+        rhs = nodo_sent.children[2]
+
+        if not (isinstance(lhs, Tree) and lhs.data == 'var'):
+            return (False, None, None)
+
+        var_nombre = str(lhs.children[0])
+
+        if op_asigna == '+=':
+            if not _contiene_var(rhs, var_nombre):
+                return (True, var_nombre, '+')
+            return (False, None, None)
+
+        if op_asigna == '=' and isinstance(rhs, Tree) and rhs.data == 'binop':
+            op = str(rhs.children[1])
+            op_left = rhs.children[0]
+            op_right = rhs.children[2]
+
+            es_variable_izquierda = isinstance(op_left, Tree) and op_left.data == 'var' and str(op_left.children[0]) == var_nombre
+            es_variable_derecha = isinstance(op_right, Tree) and op_right.data == 'var' and str(op_right.children[0]) == var_nombre
+
+            if op in ('+', '*'):
+                if es_variable_izquierda and not _contiene_var(op_right, var_nombre):
+                    return (True, var_nombre, op)
+                if es_variable_derecha and not _contiene_var(op_left, var_nombre):
+                    return (True, var_nombre, op)
+            elif op == '-':
+                if es_variable_izquierda and not _contiene_var(op_right, var_nombre):
+                    return (True, var_nombre, op)
+
+        return (False, None, None)
