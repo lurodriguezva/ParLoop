@@ -111,24 +111,24 @@ class ExtractorAST:
         Aplica el criterio del MCD para determinar si hay dependencia entre dos accesos afines.
         Acceso 1: a1 * i + b1
         Acceso 2: a2 * i + b2
-        Retorna True si hay dependencia, False en caso contrario.
+        Retorna True si hay dependencia entre iteraciones distintas, False en caso contrario.
         """
-        #Si ambos coeficientes son 0, es un acceso constante.
+        # Si ambos coeficientes son 0, es un acceso constante.
         if a1 == 0 and a2 == 0:
-            return b1 == b2  # Dependencia si ambos acceden al mismo índice constante        
-        
+            return b1 == b2  # Dependencia si ambos acceden al mismo índice constante
+
+        # Mismo acceso afín no constante (a1 == a2 != 0 y b1 == b2):
+        # a1*i1 + b1 == a1*i2 + b1 implica i1 == i2 (solo dentro de la misma iteración).
+        if a1 == a2 and b1 == b2:
+            return False
+
         g = math.gcd(abs(a1), abs(a2))
-        if g==0:
-            return (b2 - b1) == 0 
+        if g == 0:
+            return (b2 - b1) == 0
         diferencia_constante = b2 - b1
 
         # Si el MCD divide la diferencia de constantes, hay dependencia
-        if diferencia_constante % g == 0:
-            if a1 == 0 or a2 == 0:
-                return True  # Uno de los accesos es constante, hay dependencia
-            return True  # Hay dependencia
-        else:
-            return False  # No hay dependencia
+        return diferencia_constante % g == 0
 
 def _contiene_var(nodo, nombre_var):
     """Retorna True si el subárbol contiene una referencia a la variable dada."""
@@ -168,6 +168,12 @@ class AnalizadorDependencias:
             a1, b1, afin1 = self.extractor.evaluar_subindice_afin(sub_esc, var_bucle)
             if not afin1:
                 return (True, f"Subíndice no afín en escritura de {arr_esc}")
+            if a1 == 0:
+                return (
+                    True,
+                    f"Dependencia de salida (WAW) en escritura constante de '{arr_esc}': "
+                    f"{arr_esc}[{b1}]",
+                )
             escrituras_afines.append((arr_esc, a1, b1))
 
         lecturas_afines = []
@@ -176,6 +182,15 @@ class AnalizadorDependencias:
             if not afin2:
                 return (True, f"Subíndice no afín en lectura de {arr_lec}")
             lecturas_afines.append((arr_lec, a2, b2))
+
+        for idx, (arr1, a1, b1) in enumerate(escrituras_afines):
+            for arr2, a2, b2 in escrituras_afines[idx + 1:]:
+                if arr1 == arr2 and self.extractor.hay_dependencia_mcd(a1, b1, a2, b2):
+                    return (
+                        True,
+                        f"Dependencia de salida (WAW) en arreglo '{arr1}': "
+                        f"{a1}{var_bucle}{b1:+d} vs {a2}{var_bucle}{b2:+d}",
+                    )
 
         for arr_esc, a1, b1 in escrituras_afines:
             for arr_lec, a2, b2 in lecturas_afines:
