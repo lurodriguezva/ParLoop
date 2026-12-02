@@ -11,9 +11,9 @@ ParLoop lee un programa en un subconjunto mínimo de C (declaraciones de arreglo
 Estado actual:
 - [x] Análisis léxico y sintáctico (Lark, LALR)
 - [x] Verificación semántica: misma variable en inicialización, condición e incremento del `for`
-- [ ] Análisis de dependencias (test del MCD)
-- [ ] Generación de código OpenMP
-- [ ] Extensión: detección de reducciones
+- [x] Análisis de dependencias (test del MCD)
+- [x] Generación de código OpenMP
+- [x] Extensión: detección de reducciones
 
 ## Requisitos
 
