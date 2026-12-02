@@ -225,9 +225,9 @@ class AnalizadorDependencias:
 
         var_nombre = str(lhs.children[0])
 
-        if op_asigna == '+=':
+        if op_asigna in ('+=', '-=', '*='):
             if not _contiene_var(rhs, var_nombre):
-                return (True, var_nombre, '+')
+                return (True, var_nombre, op_asigna[0])
             return (False, None, None)
 
         if op_asigna == '=' and isinstance(rhs, Tree) and rhs.data == 'binop':
