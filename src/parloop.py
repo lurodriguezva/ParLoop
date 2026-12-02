@@ -11,7 +11,7 @@ parser = Lark(GRAMATICA, parser="lalr")
 NOMBRES = {
     "SEMICOLON": ";", "RPAR": ")", "LPAR": "(", "RSQB": "]", "LSQB": "[",
     "RBRACE": "}", "LBRACE": "{", "MULT": "* o /", "SUMA": "+ o -",
-    "ASIGNA": "= o +=", "NAME": "identificador", "NUMBER": "número",
+    "ASIGNA": "+=, -=, *= o =", "NAME": "identificador", "NUMBER": "número",
 }
 
 

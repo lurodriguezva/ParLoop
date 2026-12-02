@@ -1,12 +1,12 @@
 start: decl* bucle
 
 decl: "int" NAME "[" NUMBER "]" ";"  -> decl_arreglo
-    | "int" NAME ";"                 -> decl_escalar
+    | "int" NAME ("=" expr)? ";"     -> decl_escalar
 
 bucle: "for" "(" "int" NAME "=" expr ";" NAME "<" expr ";" NAME "++" ")" "{" sent+ "}"
 
 sent: lvalor ASIGNA expr ";"
-ASIGNA: "+=" | "="
+ASIGNA: "+=" | "-=" | "*=" | "="
 
 lvalor: NAME                  -> var
       | NAME "[" expr "]"     -> acceso
